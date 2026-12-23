@@ -3,7 +3,13 @@
 
 const P = 'rpa1:';
 
+// Un fantôme pèse plus de 100 Ko et random garde 128 Ko par jeu : il reste en mémoire, le temps de la visite.
+const enMemoire = new Map<string, unknown>();
+const estFantome = (key: string): boolean => key.startsWith('ghost:');
+const RECORDS_GARDES = 150;
+
 export function load<T>(key: string, fallback: T): T {
+  if (estFantome(key)) return (enMemoire.get(key) as T | undefined) ?? fallback;
   try {
     const raw = localStorage.getItem(P + key);
     if (raw === null) return fallback;
@@ -13,9 +19,28 @@ export function load<T>(key: string, fallback: T): T {
   }
 }
 
+/** Chaque seed a son record : les plus anciens s'effacent pour que la sauvegarde ne déborde jamais. */
+function elaguer(): void {
+  const records: { k: string; date: string }[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k?.startsWith(P + 'pb:')) records.push({ k, date: String(JSON.parse(localStorage.getItem(k) ?? '{}').date ?? '') });
+  }
+  records.sort((a, b) => (a.date < b.date ? 1 : -1));
+  for (const { k } of records.slice(RECORDS_GARDES)) {
+    localStorage.removeItem(k);
+    localStorage.removeItem(k.replace(P + 'pb:', P + 'best:'));
+  }
+}
+
 export function save(key: string, value: unknown): void {
+  if (estFantome(key)) {
+    enMemoire.set(key, value);
+    return;
+  }
   try {
     localStorage.setItem(P + key, JSON.stringify(value));
+    if (key.startsWith('pb:')) elaguer();
   } catch {
     /* quota / privé : on ignore */
   }

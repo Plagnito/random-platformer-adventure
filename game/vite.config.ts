@@ -5,7 +5,8 @@ export default defineConfig({
   base: './',
   build: {
     target: 'es2020',
-    outDir: 'dist',
+    outDir: '../dist', // à la racine du dépôt : c'est là que random.plagnito.com le cherche
+    emptyOutDir: true,
     assetsInlineLimit: 4096,
   },
   server: {
