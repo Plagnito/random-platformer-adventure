@@ -54,21 +54,21 @@ export class Input {
       if (!this.enabled) return;
       const bit = KEYMAP[e.code];
       if (bit !== undefined) {
-        this.held |= bit;
+        // Une touche appuyée puis relâchée entre deux images doit quand même compter.
+        this.keyBits |= bit;
+        this.taps |= bit;
         e.preventDefault();
       }
-      if (e.code === 'Escape' || e.code === 'KeyP') this.pauseFlag = true;
-      if (e.code === 'KeyR') this.restartFlag = true;
     });
     window.addEventListener('keyup', (e) => {
       const bit = KEYMAP[e.code];
       if (bit !== undefined) {
         this.keyBits &= ~bit;
-        this.held = this.keyBits | this.padBits;
       }
     });
     window.addEventListener('blur', () => {
       this.keyBits = 0;
+      this.taps = 0;
       this.held = this.padBits;
     });
     // Évite le scroll / menu contextuel pendant le jeu
@@ -77,11 +77,11 @@ export class Input {
 
   /** À appeler 1x par FRAME (pas par tick) : fusionne la manette. */
   poll(): void {
+    let g = 0;
     try {
       const pads = navigator.getGamepads ? navigator.getGamepads() : [];
       for (const p of pads) {
         if (!p || !p.connected) continue;
-        let g = 0;
         const ax = p.axes[0] ?? 0;
         const ay = p.axes[1] ?? 0;
         if (ax < -0.35 || p.buttons[14]?.pressed) g |= B.LEFT;
@@ -92,33 +92,29 @@ export class Input {
         if (p.buttons[1]?.pressed || p.buttons[7]?.pressed) g |= B.DASH;
         if (p.buttons[9]?.pressed && !this.padStartHeld) this.pauseFlag = true;
         this.padStartHeld = !!p.buttons[9]?.pressed;
-        // fusion clavier + manette (bits clavier conservés)
-        this.held |= g;
-        // retire les bits manette relâchés : on recalcule tout
-        this.padBits = g;
         break; // 1ère manette seulement
       }
-      // held = keyBits | padBits
-      this.held = this.keyBits | this.padBits;
     } catch {
       /* pas de gamepad : tant pis */
     }
+    this.padBits = g;
+    this.held = this.keyBits | this.taps | this.padBits;
   }
 
   private keyBits = 0;
+  private taps = 0;
   private padBits = 0;
   private padStartHeld = false;
-
-  // NOTE: keydown/keyup écrivent dans keyBits via held... on synchronise :
-  syncKeys(): void {
-    // appelé après poll() : rien à faire, keyBits géré par events.
-  }
 
   /** À appeler 1x par TICK de sim. */
   sample(): TickInput {
     const h = this.held;
     const pressed = h & ~this.prev;
     this.prev = h;
+    if (this.taps) {
+      this.taps = 0;
+      this.held = this.keyBits | this.padBits;
+    }
     const left = (h & B.LEFT) !== 0;
     const right = (h & B.RIGHT) !== 0;
     const up = (h & B.UP) !== 0;
@@ -146,6 +142,8 @@ export class Input {
   }
   /** Remet les edges à zéro (changement d'écran). */
   resetEdges(): void {
+    this.taps = 0;
+    this.held = this.keyBits | this.padBits;
     this.prev = this.held;
     this.pauseFlag = false;
     this.restartFlag = false;

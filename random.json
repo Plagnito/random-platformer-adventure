@@ -1,0 +1,8 @@
+{
+  "titre": "Spécimen 115",
+  "description": "Évade-toi du Fonds ! Un jeu de plateforme rapide et précis : huit salles, un chrono, une seed à partager et un défi du jour. Clavier ou manette. Première version, encore en chantier.",
+  "emoji": "🧬",
+  "tags": ["plateforme", "speedrun", "arcade", "Français"],
+  "couleur": "#0b1020",
+  "capacites": { "progression": true }
+}
